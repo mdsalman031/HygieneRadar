@@ -1,0 +1,51 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: sqlite:////data/foodtrust.db
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-change-this-secret}
+      SEED_SAMPLE_DATA: "true"
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      TAVILY_API_URL: ${TAVILY_API_URL:-https://api.tavily.com/search}
+      EVIDENCE_SEARCH_TIMEOUT_SECONDS: ${EVIDENCE_SEARCH_TIMEOUT_SECONDS:-15}
+      EVIDENCE_SEARCH_MAX_RESULTS: ${EVIDENCE_SEARCH_MAX_RESULTS:-5}
+      EVIDENCE_SEARCH_MIN_INTERVAL_SECONDS: ${EVIDENCE_SEARCH_MIN_INTERVAL_SECONDS:-1}
+      OFFICIAL_SOURCE_FRESHNESS_HOURS: ${OFFICIAL_SOURCE_FRESHNESS_HOURS:-168}
+      NEWS_SOURCE_FRESHNESS_HOURS: ${NEWS_SOURCE_FRESHNESS_HOURS:-168}
+      PUBLIC_REPORT_SOURCE_FRESHNESS_HOURS: ${PUBLIC_REPORT_SOURCE_FRESHNESS_HOURS:-72}
+      BUSINESS_RESPONSE_SOURCE_FRESHNESS_HOURS: ${BUSINESS_RESPONSE_SOURCE_FRESHNESS_HOURS:-168}
+      EVIDENCE_REFRESH_STUCK_MINUTES: ${EVIDENCE_REFRESH_STUCK_MINUTES:-10}
+      EVIDENCE_SOURCE_RETRY_MINUTES: ${EVIDENCE_SOURCE_RETRY_MINUTES:-30}
+    volumes:
+      - foodtrust_data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000/api/v1
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  foodtrust_data:
